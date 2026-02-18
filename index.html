@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CodeMarket — Database Schema ERD</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080c14;
+    --surface: #0d1524;
+    --surface2: #111d32;
+    --border: rgba(100,160,255,0.12);
+    --border-hover: rgba(100,160,255,0.35);
+    --text: #c8d8f0;
+    --text-muted: #4a6080;
+    --text-dim: #2a3a55;
+
+    --identity: #3b82f6;
+    --identity-bg: rgba(59,130,246,0.08);
+    --identity-glow: rgba(59,130,246,0.4);
+
+    --marketplace: #10b981;
+    --marketplace-bg: rgba(16,185,129,0.08);
+    --marketplace-glow: rgba(16,185,129,0.4);
+
+    --security: #ef4444;
+    --security-bg: rgba(239,68,68,0.08);
+    --security-glow: rgba(239,68,68,0.4);
+
+    --review: #a855f7;
+    --review-bg: rgba(168,85,247,0.08);
+    --review-glow: rgba(168,85,247,0.4);
+
+    --financial: #f59e0b;
+    --financial-bg: rgba(245,158,11,0.08);
+    --financial-glow: rgba(245,158,11,0.4);
+
+    --pk: #fbbf24;
+    --fk: #60a5fa;
+    --col: #94a3b8;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+    cursor: default;
+    user-select: none;
+  }
+
+  /* ── TOP BAR ── */
+  #topbar {
+    position: fixed; top:0; left:0; right:0; height:52px;
+    background: rgba(8,12,20,0.95);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap:16px;
+    padding: 0 20px;
+    z-index: 1000;
+    backdrop-filter: blur(12px);
+  }
+  #logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800; font-size: 16px;
+    color: #fff; letter-spacing: 0.05em;
+  }
+  #logo span { color: var(--identity); }
+  #topbar-sep { width:1px; height:24px; background: var(--border); }
+
+  #search-wrap {
+    display:flex; align-items:center; gap:8px;
+    background: var(--surface); border:1px solid var(--border);
+    border-radius:6px; padding: 0 10px; height:30px;
+    transition: border-color .2s;
+  }
+  #search-wrap:focus-within { border-color: var(--identity); }
+  #search-wrap svg { opacity:.4; flex-shrink:0; }
+  #search { background:none; border:none; outline:none; color:var(--text); font-family:inherit; font-size:11px; width:160px; }
+  #search::placeholder { color: var(--text-muted); }
+
+  .legend {
+    display:flex; align-items:center; gap:12px; margin-left:auto;
+  }
+  .leg { display:flex; align-items:center; gap:5px; font-size:10px; color:var(--text-muted); cursor:pointer; }
+  .leg-dot { width:8px; height:8px; border-radius:2px; }
+  .leg:hover .leg-dot { transform:scale(1.3); }
+
+  #ctrl-btns { display:flex; gap:6px; }
+  .ctrl-btn {
+    background:var(--surface); border:1px solid var(--border);
+    color:var(--text); padding:4px 10px; border-radius:5px;
+    font-family:inherit; font-size:10px; cursor:pointer;
+    transition:.15s;
+  }
+  .ctrl-btn:hover { border-color:var(--identity); color:#fff; }
+  #zoom-label { font-size:10px; color:var(--text-muted); min-width:36px; text-align:center; }
+
+  /* ── CANVAS AREA ── */
+  #canvas-wrap {
+    position:fixed; inset:0; top:52px;
+    overflow:hidden;
+  }
+  #canvas {
+    position:absolute;
+    transform-origin: 0 0;
+    will-change: transform;
+  }
+
+  /* ── SVG CONNECTIONS ── */
+  #connections-svg {
+    position:absolute; top:0; left:0;
+    pointer-events:none;
+    overflow:visible;
+  }
+  .conn-path {
+    fill:none; stroke-width:1.5;
+    stroke-dasharray: 0;
+    opacity: 0.35;
+    transition: opacity .2s, stroke-width .2s;
+  }
+  .conn-path.active { opacity:1; stroke-width:2.5; }
+  .conn-path.dimmed { opacity:0.06; }
+  .conn-label {
+    font-family:'JetBrains Mono',monospace;
+    font-size:9px; fill:var(--text-muted);
+    pointer-events:none;
+  }
+
+  /* ── TABLE CARD ── */
+  .table-card {
+    position: absolute;
+    width: 240px;
+    background: var(--surface);
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    cursor: grab;
+    transition: border-color .2s, box-shadow .2s;
+    overflow: hidden;
+  }
+  .table-card:hover {
+    border-color: var(--border-hover);
+    z-index: 50;
+  }
+  .table-card.selected {
+    z-index: 100;
+    box-shadow: 0 0 0 2px var(--accent), 0 0 30px var(--glow);
+    border-color: var(--accent) !important;
+  }
+  .table-card.dimmed {
+    opacity: 0.2;
+  }
+  .table-card:active { cursor: grabbing; }
+
+  .card-header {
+    padding: 10px 12px 8px;
+    background: var(--header-bg);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items:center; gap:8px;
+  }
+  .card-domain-dot {
+    width:7px; height:7px; border-radius:50%;
+    background: var(--accent); flex-shrink:0;
+    box-shadow: 0 0 6px var(--glow);
+  }
+  .card-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700; font-size: 11px;
+    color: #fff; letter-spacing:0.03em;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .card-badge {
+    margin-left:auto; flex-shrink:0;
+    font-size:9px; padding:1px 5px; border-radius:3px;
+    background: rgba(255,255,255,0.06);
+    color:var(--accent);
+    font-family:'JetBrains Mono',monospace;
+  }
+
+  .card-cols { padding: 6px 0; }
+  .col-row {
+    display:flex; align-items:center; gap:6px;
+    padding: 3px 12px;
+    transition: background .15s;
+    font-size:10px; line-height:1.2;
+  }
+  .col-row:hover { background: rgba(255,255,255,0.03); }
+  .col-key { font-size:8px; flex-shrink:0; width:20px; text-align:center; opacity:.7; }
+  .col-key.pk { color:var(--pk); }
+  .col-key.fk { color:var(--fk); }
+  .col-name { color:var(--text); flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .col-type { color:var(--text-muted); font-size:9px; flex-shrink:0; max-width:80px; overflow:hidden; text-overflow:ellipsis; text-align:right; }
+  .col-sep { height:1px; background:var(--border); margin:3px 12px; }
+  .col-more { text-align:center; padding:3px 0 6px; font-size:9px; color:var(--text-dim); cursor:pointer; }
+  .col-more:hover { color:var(--text-muted); }
+
+  /* ── SIDEBAR DETAIL PANEL ── */
+  #sidebar {
+    position:fixed; right:0; top:52px; bottom:0;
+    width:310px;
+    background: rgba(8,12,20,0.97);
+    border-left:1px solid var(--border);
+    transform: translateX(100%);
+    transition: transform .3s cubic-bezier(.4,0,.2,1);
+    z-index:500;
+    overflow-y:auto;
+    backdrop-filter:blur(20px);
+  }
+  #sidebar.open { transform:translateX(0); }
+  #sidebar-close {
+    position:absolute; top:14px; right:14px;
+    background:none; border:none; color:var(--text-muted);
+    cursor:pointer; font-size:16px; line-height:1;
+    padding:4px; border-radius:4px; transition:.15s;
+  }
+  #sidebar-close:hover { color:#fff; background:rgba(255,255,255,0.08); }
+  #sidebar-content { padding:20px; }
+  .sb-domain-bar { height:3px; border-radius:2px; margin-bottom:16px; }
+  .sb-title { font-family:'Syne',sans-serif; font-weight:800; font-size:18px; color:#fff; margin-bottom:4px; }
+  .sb-domain { font-size:10px; color:var(--text-muted); margin-bottom:16px; text-transform:uppercase; letter-spacing:.08em; }
+  .sb-section { margin-top:16px; }
+  .sb-section-label {
+    font-size:9px; text-transform:uppercase; letter-spacing:.1em;
+    color:var(--text-dim); margin-bottom:8px; padding-bottom:6px;
+    border-bottom:1px solid var(--border);
+  }
+  .sb-col {
+    display:flex; align-items:flex-start; gap:8px;
+    padding:6px 0; border-bottom:1px solid rgba(255,255,255,0.03);
+  }
+  .sb-col:last-child { border-bottom:none; }
+  .sb-key { font-size:8px; color:var(--pk); flex-shrink:0; margin-top:2px; }
+  .sb-fkey { font-size:8px; color:var(--fk); flex-shrink:0; margin-top:2px; }
+  .sb-col-name { font-size:11px; color:#fff; }
+  .sb-col-type { font-size:10px; color:var(--text-muted); margin-top:1px; }
+  .sb-col-desc { font-size:9px; color:var(--text-dim); margin-top:2px; line-height:1.4; }
+  .sb-rel {
+    display:flex; align-items:center; gap:8px; padding:6px 0;
+    border-bottom:1px solid rgba(255,255,255,0.03);
+    cursor:pointer; transition:.15s;
+  }
+  .sb-rel:hover .sb-rel-name { color:#fff; }
+  .sb-rel-arrow { font-size:14px; flex-shrink:0; }
+  .sb-rel-name { font-size:11px; color:var(--text); transition:.15s; }
+  .sb-rel-type { font-size:9px; color:var(--text-muted); }
+
+  /* ── MINIMAP ── */
+  #minimap {
+    position:fixed; bottom:20px; left:20px;
+    width:180px; height:110px;
+    background:rgba(8,12,20,0.9);
+    border:1px solid var(--border);
+    border-radius:8px; overflow:hidden;
+    z-index:400;
+  }
+  #minimap canvas { display:block; }
+  #minimap-viewport {
+    position:absolute; border:1px solid rgba(59,130,246,0.5);
+    background:rgba(59,130,246,0.06);
+    pointer-events:none;
+  }
+
+  /* ── DOMAIN LABEL FLOATING ── */
+  .domain-label {
+    position:absolute;
+    font-family:'Syne',sans-serif;
+    font-weight:700; font-size:10px;
+    text-transform:uppercase; letter-spacing:.15em;
+    opacity:0.2; pointer-events:none;
+    white-space:nowrap;
+  }
+
+  /* ── TOOLTIP ── */
+  #tooltip {
+    position:fixed; z-index:999;
+    background:rgba(10,15,25,0.95); border:1px solid var(--border);
+    border-radius:6px; padding:8px 12px;
+    font-size:10px; color:var(--text);
+    pointer-events:none; opacity:0;
+    transition:opacity .15s;
+    max-width:220px;
+  }
+  #tooltip.show { opacity:1; }
+
+  /* ── GRID BACKGROUND ── */
+  #grid-bg {
+    position:absolute;
+    background-image:
+      linear-gradient(rgba(100,150,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(100,150,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events:none;
+  }
+
+  /* ── SCROLL HINT ── */
+  #hint {
+    position:fixed; bottom:20px; right:20px;
+    font-size:10px; color:var(--text-dim);
+    z-index:100; line-height:1.6;
+    text-align:right;
+  }
+
+  /* LOADING */
+  #loader {
+    position:fixed; inset:0; background:var(--bg);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    z-index:9999; gap:16px;
+    transition:opacity .5s;
+  }
+  #loader-title { font-family:'Syne',sans-serif; font-weight:800; font-size:24px; color:#fff; }
+  #loader-sub { font-size:11px; color:var(--text-muted); }
+  .loader-bar { width:200px; height:2px; background:rgba(255,255,255,0.08); border-radius:2px; overflow:hidden; }
+  .loader-fill { height:100%; background:linear-gradient(90deg,var(--identity),var(--marketplace)); border-radius:2px; animation:load .8s ease-out forwards; }
+  @keyframes load { from{width:0} to{width:100%} }
+
+  /* ANIMATE IN */
+  @keyframes cardIn {
+    from { opacity:0; transform:scale(0.92) translateY(8px); }
+    to   { opacity:1; transform:scale(1) translateY(0); }
+  }
+  .table-card { animation: cardIn .4s ease both; }
+</style>
+</head>
+<body>
+
+<!-- Loader -->
+<div id="loader">
+  <div id="loader-title">CodeMarket ERD</div>
+  <div id="loader-sub">Loading schema visualization...</div>
+  <div class="loader-bar"><div class="loader-fill"></div></div>
+</div>
+
+<!-- Topbar -->
+<div id="topbar">
+  <div id="logo">Code<span>Market</span> <span style="color:var(--text-muted);font-weight:400;font-size:12px;margin-left:4px;">ERD</span></div>
+  <div id="topbar-sep"></div>
+  <div id="search-wrap">
+    <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+    <input id="search" type="text" placeholder="Search tables..." autocomplete="off">
+  </div>
+  <div class="legend">
+    <div class="leg" data-domain="identity"><div class="leg-dot" style="background:#3b82f6"></div>Identity</div>
+    <div class="leg" data-domain="marketplace"><div class="leg-dot" style="background:#10b981"></div>Marketplace</div>
+    <div class="leg" data-domain="security"><div class="leg-dot" style="background:#ef4444"></div>Security</div>
+    <div class="leg" data-domain="review"><div class="leg-dot" style="background:#a855f7"></div>Review</div>
+    <div class="leg" data-domain="financial"><div class="leg-dot" style="background:#f59e0b"></div>Financial</div>
+  </div>
+  <div id="topbar-sep"></div>
+  <div id="ctrl-btns">
+    <button class="ctrl-btn" id="btn-zoom-out">−</button>
+    <span id="zoom-label">100%</span>
+    <button class="ctrl-btn" id="btn-zoom-in">+</button>
+    <button class="ctrl-btn" id="btn-fit">Fit</button>
+    <button class="ctrl-btn" id="btn-reset">Reset</button>
+  </div>
+</div>
+
+<!-- Canvas -->
+<div id="canvas-wrap">
+  <div id="canvas">
+    <div id="grid-bg"></div>
+    <svg id="connections-svg"></svg>
+    <!-- Cards injected by JS -->
+  </div>
+</div>
+
+<!-- Sidebar -->
+<div id="sidebar">
+  <button id="sidebar-close">✕</button>
+  <div id="sidebar-content"></div>
+</div>
+
+<!-- Minimap -->
+<div id="minimap">
+  <canvas id="minimap-canvas" width="180" height="110"></canvas>
+  <div id="minimap-viewport"></div>
+</div>
+
+<!-- Tooltip -->
+<div id="tooltip"></div>
+
+<!-- Hint -->
+<div id="hint">Scroll to zoom · Drag canvas · Click table to inspect</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+// SCHEMA DATA
+// ═══════════════════════════════════════════════════════
+const DOMAINS = {
+  identity:    { color:'#3b82f6', glow:'rgba(59,130,246,0.35)',  bg:'rgba(59,130,246,0.07)',  label:'Identity & Auth' },
+  marketplace: { color:'#10b981', glow:'rgba(16,185,129,0.35)',  bg:'rgba(16,185,129,0.07)',  label:'Marketplace' },
+  security:    { color:'#ef4444', glow:'rgba(239,68,68,0.35)',   bg:'rgba(239,68,68,0.07)',   label:'Security & Audit' },
+  review:      { color:'#a855f7', glow:'rgba(168,85,247,0.35)',  bg:'rgba(168,85,247,0.07)',  label:'Review Workflow' },
+  financial:   { color:'#f59e0b', glow:'rgba(245,158,11,0.35)',  bg:'rgba(245,158,11,0.07)',  label:'Financial' },
+};
+
+const TABLES = [
+  // ── IDENTITY ──────────────────────────────────────────
+  {
+    id:'users', domain:'identity', x:1060, y:480,
+    desc:'Core user account table — the hub of the entire schema.',
+    columns:[
+      {name:'id',                  type:'UUID',       key:'pk', desc:'UUID v7 primary key'},
+      {name:'email',               type:'VARCHAR(320)',key:'',  desc:'Lowercase, unique'},
+      {name:'phone',               type:'VARCHAR(20)', key:'',  desc:'E.164 format, optional'},
+      {name:'password_hash',       type:'CHAR(60)',    key:'',  desc:'bcrypt cost=12. NEVER expose'},
+      {name:'role',                type:'user_role',   key:'',  desc:'buyer|seller|reviewer|admin'},
+      {name:'status',              type:'acct_status', key:'',  desc:'active|suspended|banned…'},
+      {name:'email_verified_at',   type:'TIMESTAMPTZ', key:'',  desc:'NULL until verified'},
+      {name:'failed_login_count',  type:'SMALLINT',    key:'',  desc:'Resets on success'},
+      {name:'locked_until',        type:'TIMESTAMPTZ', key:'',  desc:'Account lockout expiry'},
+      {name:'mfa_secret',          type:'VARCHAR(64)', key:'',  desc:'AES-256 encrypted TOTP secret'},
+      {name:'mfa_enabled',         type:'BOOLEAN',     key:'',  desc:'DEFAULT false'},
+      {name:'last_password_changed_at',type:'TIMESTAMPTZ',key:'',desc:'Password age tracking'},
+      {name:'force_password_reset',type:'BOOLEAN',     key:'',  desc:'Admin-triggered reset'},
+      {name:'created_at',          type:'TIMESTAMPTZ', key:'',  desc:'DEFAULT NOW()'},
+      {name:'deleted_at',          type:'TIMESTAMPTZ', key:'',  desc:'Soft delete'},
+    ]
+  },
+  {
+    id:'user_profiles', domain:'identity', x:1060, y:120,
+    desc:'Extended 1-to-1 profile data for each user.',
+    columns:[
+      {name:'user_id',      type:'UUID',        key:'fk', desc:'→ users.id (also PK)'},
+      {name:'display_name', type:'VARCHAR(80)',  key:'',  desc:'Public marketplace name'},
+      {name:'avatar_url',   type:'TEXT',         key:'',  desc:'CDN URL'},
+      {name:'bio',          type:'TEXT',         key:'',  desc:'Max 1000 chars'},
+      {name:'country',      type:'CHAR(2)',       key:'',  desc:'ISO 3166-1 alpha-2'},
+      {name:'timezone',     type:'VARCHAR(60)',   key:'',  desc:'IANA timezone'},
+      {name:'seller_rating',type:'NUMERIC(3,2)', key:'',  desc:'Computed avg of reviews'},
+      {name:'total_sales',  type:'INTEGER',       key:'',  desc:'Denormalized counter'},
+    ]
+  },
+  {
+    id:'user_known_ips', domain:'identity', x:540, y:340,
+    desc:'Trusted IP registry — controls new-device OTP gating.',
+    columns:[
+      {name:'id',          type:'UUID',        key:'pk', desc:'UUID v7'},
+      {name:'user_id',     type:'UUID',        key:'fk', desc:'→ users.id'},
+      {name:'ip_address',  type:'INET',        key:'',  desc:'IPv4 or IPv6'},
+      {name:'ip_label',    type:'VARCHAR(80)', key:'',  desc:'e.g. "Home", "Office"'},
+      {name:'country_code',type:'CHAR(2)',      key:'',  desc:'Geo-resolved'},
+      {name:'city',        type:'VARCHAR(100)', key:'',  desc:'Approximate'},
+      {name:'isp',         type:'VARCHAR(200)', key:'',  desc:'From MaxMind/ip-api'},
+      {name:'verified_at', type:'TIMESTAMPTZ', key:'',  desc:'When OTP was verified'},
+      {name:'last_seen_at',type:'TIMESTAMPTZ', key:'',  desc:'Updated each login'},
+      {name:'is_trusted',  type:'BOOLEAN',     key:'',  desc:'Admin can revoke'},
+      {name:'revoked_at',  type:'TIMESTAMPTZ', key:'',  desc:'NULL = still trusted'},
+    ]
+  },
+  {
+    id:'user_otp_requests', domain:'identity', x:540, y:700,
+    desc:'OTP issuance log — tracks codes sent for new-IP login, email verify, password reset.',
+    columns:[
+      {name:'id',             type:'UUID',        key:'pk', desc:'UUID v7'},
+      {name:'user_id',        type:'UUID',        key:'fk', desc:'→ users.id'},
+      {name:'purpose',        type:'otp_purpose', key:'',  desc:'new_ip_login|email_verify…'},
+      {name:'channel',        type:'otp_channel', key:'',  desc:'email|sms|totp'},
+      {name:'otp_hash',       type:'CHAR(64)',     key:'',  desc:'SHA-256 hash. Never plaintext'},
+      {name:'ip_address',     type:'INET',         key:'',  desc:'IP that triggered request'},
+      {name:'attempts',       type:'SMALLINT',     key:'',  desc:'Block at 5 attempts'},
+      {name:'verified_at',    type:'TIMESTAMPTZ',  key:'',  desc:'NULL until success'},
+      {name:'expires_at',     type:'TIMESTAMPTZ',  key:'',  desc:'NOW() + 10 minutes'},
+      {name:'invalidated_at', type:'TIMESTAMPTZ',  key:'',  desc:'Set when new OTP issued'},
+    ]
+  },
+  {
+    id:'user_sessions', domain:'identity', x:1580, y:340,
+    desc:'Active login sessions — one user can have up to 5 concurrent sessions.',
+    columns:[
+      {name:'id',            type:'UUID',        key:'pk', desc:'Session ID (in httpOnly cookie)'},
+      {name:'user_id',       type:'UUID',        key:'fk', desc:'→ users.id'},
+      {name:'ip_address',    type:'INET',        key:'',  desc:'IP at session creation'},
+      {name:'ip_known_id',   type:'UUID',        key:'fk', desc:'→ user_known_ips.id'},
+      {name:'user_agent',    type:'TEXT',        key:'',  desc:'Full UA string'},
+      {name:'device_type',   type:'VARCHAR(30)', key:'',  desc:'mobile|desktop|tablet'},
+      {name:'browser',       type:'VARCHAR(60)', key:'',  desc:'Chrome 121, Firefox 120…'},
+      {name:'token_hash',    type:'CHAR(64)',     key:'',  desc:'SHA-256 of refresh token'},
+      {name:'last_active_at',type:'TIMESTAMPTZ', key:'',  desc:'Updated every request'},
+      {name:'expires_at',    type:'TIMESTAMPTZ', key:'',  desc:'NOW() + 30 days'},
+      {name:'revoked_at',    type:'TIMESTAMPTZ', key:'',  desc:'NULL = active session'},
+      {name:'revoke_reason', type:'VARCHAR(80)', key:'',  desc:'logout|password_change…'},
+    ]
+  },
+  {
+    id:'user_auth_events', domain:'identity', x:1580, y:740,
+    desc:'Append-only auth audit log — every login, OTP, password, session event.',
+    columns:[
+      {name:'id',            type:'UUID',           key:'pk', desc:'UUID v7 (time-sortable)'},
+      {name:'user_id',       type:'UUID',           key:'fk', desc:'→ users.id (NULL if unknown email)'},
+      {name:'event_type',    type:'auth_event_type',key:'',  desc:'login_success|otp_sent|ip_trusted…'},
+      {name:'ip_address',    type:'INET',           key:'',  desc:'Source IP'},
+      {name:'ip_is_known',   type:'BOOLEAN',        key:'',  desc:'Snapshot at event time'},
+      {name:'country_code',  type:'CHAR(2)',         key:'',  desc:'Geo-resolved'},
+      {name:'session_id',    type:'UUID',           key:'fk', desc:'→ user_sessions.id'},
+      {name:'otp_request_id',type:'UUID',           key:'fk', desc:'→ user_otp_requests.id'},
+      {name:'outcome',       type:'event_outcome',  key:'',  desc:'success|failure|blocked|pending'},
+      {name:'failure_reason',type:'VARCHAR(200)',    key:'',  desc:'bad_password|otp_expired…'},
+      {name:'risk_score',    type:'SMALLINT',        key:'',  desc:'0-100. Alerts above threshold'},
+      {name:'created_at',    type:'TIMESTAMPTZ',    key:'',  desc:'IMMUTABLE. Append-only.'},
+    ]
+  },
+
+  // ── MARKETPLACE ────────────────────────────────────────
+  {
+    id:'products', domain:'marketplace', x:2120, y:360,
+    desc:'Digital product listings available for purchase on the marketplace.',
+    columns:[
+      {name:'id',              type:'UUID',           key:'pk', desc:'UUID v7'},
+      {name:'seller_id',       type:'UUID',           key:'fk', desc:'→ users.id'},
+      {name:'title',           type:'VARCHAR(200)',   key:'',  desc:'Product listing title'},
+      {name:'slug',            type:'VARCHAR(220)',   key:'',  desc:'Unique URL slug'},
+      {name:'description',     type:'TEXT',           key:'',  desc:'Rich text. Min 100 chars'},
+      {name:'category_id',     type:'INTEGER',        key:'fk', desc:'→ categories.id'},
+      {name:'price',           type:'NUMERIC(10,2)', key:'',  desc:'Base price in local currency'},
+      {name:'discount_pct',    type:'SMALLINT',       key:'',  desc:'NULL = no discount'},
+      {name:'discount_until',  type:'TIMESTAMPTZ',   key:'',  desc:'Discount auto-expires'},
+      {name:'tech_stack',      type:'TEXT[]',         key:'',  desc:'[NextJS, Tailwind, PG]'},
+      {name:'status',          type:'product_status', key:'',  desc:'draft|pending_review|approved…'},
+      {name:'virus_scan_status',type:'scan_status',  key:'',  desc:'pending|clean|infected'},
+      {name:'avg_rating',      type:'NUMERIC(3,2)',  key:'',  desc:'Computed from reviews'},
+      {name:'sales_count',     type:'INTEGER',        key:'',  desc:'Denormalized counter'},
+      {name:'approved_at',     type:'TIMESTAMPTZ',   key:'',  desc:'When reviewer approved'},
+      {name:'deleted_at',      type:'TIMESTAMPTZ',   key:'',  desc:'Soft delete'},
+    ]
+  },
+  {
+    id:'product_files', domain:'marketplace', x:2620, y:180,
+    desc:'Uploaded ZIP files and assets. Storage key never exposed publicly.',
+    columns:[
+      {name:'id',               type:'UUID',          key:'pk', desc:'UUID v7'},
+      {name:'product_id',       type:'UUID',          key:'fk', desc:'→ products.id'},
+      {name:'file_type',        type:'file_type_enum',key:'',  desc:'main_zip|documentation|preview'},
+      {name:'original_filename',type:'VARCHAR(255)',  key:'',  desc:'As uploaded by seller'},
+      {name:'storage_key',      type:'TEXT',          key:'',  desc:'S3/MinIO key. NEVER expose'},
+      {name:'file_size_bytes',  type:'BIGINT',        key:'',  desc:'Max 500MB enforced'},
+      {name:'checksum_sha256',  type:'CHAR(64)',       key:'',  desc:'Integrity verification'},
+      {name:'virus_scan_status',type:'scan_status',   key:'',  desc:'ClamAV/VirusTotal result'},
+      {name:'virus_scan_report',type:'JSONB',         key:'',  desc:'Full scan report'},
+      {name:'is_current',       type:'BOOLEAN',       key:'',  desc:'Latest version flag'},
+      {name:'uploaded_at',      type:'TIMESTAMPTZ',  key:'',  desc:'DEFAULT NOW()'},
+    ]
+  },
+  {
+    id:'purchases', domain:'marketplace', x:2120, y:860,
+    desc:'Transaction records — one row per completed purchase.',
+    columns:[
+      {name:'id',              type:'UUID',          key:'pk', desc:'UUID v7'},
+      {name:'buyer_id',        type:'UUID',          key:'fk', desc:'→ users.id'},
+      {name:'product_id',      type:'UUID',          key:'fk', desc:'→ products.id'},
+      {name:'product_file_id', type:'UUID',          key:'fk', desc:'→ product_files.id (version snapshot)'},
+      {name:'amount_paid',     type:'NUMERIC(10,2)', key:'',  desc:'After discount applied'},
+      {name:'currency',        type:'CHAR(3)',        key:'',  desc:'ISO 4217 code'},
+      {name:'payment_method',  type:'VARCHAR(50)',   key:'',  desc:'bkash|nagad|card…'},
+      {name:'payment_status',  type:'pay_status',    key:'',  desc:'pending|completed|refunded…'},
+      {name:'invoice_number',  type:'VARCHAR(30)',   key:'',  desc:'CM-2026-0001234'},
+      {name:'ip_address',      type:'INET',          key:'',  desc:'Purchase IP for fraud detection'},
+      {name:'license_key',     type:'VARCHAR(64)',   key:'',  desc:'Unique license per purchase'},
+      {name:'download_limit',  type:'SMALLINT',       key:'',  desc:'DEFAULT 5'},
+      {name:'completed_at',    type:'TIMESTAMPTZ',  key:'',  desc:'NULL until payment confirmed'},
+    ]
+  },
+  {
+    id:'purchase_downloads', domain:'marketplace', x:2620, y:980,
+    desc:'Log of every file download — enforces download limits and tracks usage.',
+    columns:[
+      {name:'id',                       type:'UUID', key:'pk', desc:'UUID v7'},
+      {name:'purchase_id',              type:'UUID', key:'fk', desc:'→ purchases.id'},
+      {name:'user_id',                  type:'UUID', key:'fk', desc:'→ users.id (downloader)'},
+      {name:'product_file_id',          type:'UUID', key:'fk', desc:'→ product_files.id'},
+      {name:'ip_address',               type:'INET', key:'',  desc:'Download source IP'},
+      {name:'presigned_url_expires_at', type:'TIMESTAMPTZ',key:'', desc:'5-min presigned URL TTL'},
+      {name:'downloaded_at',            type:'TIMESTAMPTZ',key:'', desc:'DEFAULT NOW()'},
+    ]
+  },
+  {
+    id:'reviews', domain:'marketplace', x:1620, y:1140,
+    desc:'Buyer reviews — only purchasers can review. Verified via purchase_id.',
+    columns:[
+      {name:'id',           type:'UUID',     key:'pk', desc:'UUID v7'},
+      {name:'product_id',   type:'UUID',     key:'fk', desc:'→ products.id'},
+      {name:'buyer_id',     type:'UUID',     key:'fk', desc:'→ users.id'},
+      {name:'purchase_id',  type:'UUID',     key:'fk', desc:'→ purchases.id (eligibility)'},
+      {name:'rating',       type:'SMALLINT', key:'',  desc:'1–5. CHECK constraint'},
+      {name:'title',        type:'VARCHAR(150)',key:'',desc:'Optional review headline'},
+      {name:'body',         type:'TEXT',     key:'',  desc:'Full review text'},
+      {name:'is_visible',   type:'BOOLEAN',  key:'',  desc:'Admin can hide abusive reviews'},
+      {name:'helpful_count',type:'INTEGER',  key:'',  desc:'Was this helpful? votes'},
+    ]
+  },
+
+  // ── REVIEW WORKFLOW ────────────────────────────────────
+  {
+    id:'review_assignments', domain:'review', x:2620, y:600,
+    desc:'Product review queue — reviewer workflow before products go live.',
+    columns:[
+      {name:'id',             type:'UUID',       key:'pk', desc:'UUID v7'},
+      {name:'product_id',     type:'UUID',       key:'fk', desc:'→ products.id'},
+      {name:'reviewer_id',    type:'UUID',       key:'fk', desc:'→ users.id (role=reviewer)'},
+      {name:'status',         type:'rev_status', key:'',  desc:'pending|in_review|approved|rejected'},
+      {name:'priority',       type:'SMALLINT',   key:'',  desc:'1=urgent, 10=low'},
+      {name:'started_at',     type:'TIMESTAMPTZ',key:'',  desc:'When reviewer opened submission'},
+      {name:'completed_at',   type:'TIMESTAMPTZ',key:'',  desc:'When decision made'},
+      {name:'review_notes',   type:'TEXT',        key:'',  desc:'Internal. NOT shown to seller'},
+      {name:'decision_reason',type:'TEXT',        key:'',  desc:'Feedback sent on rejection'},
+      {name:'checklist',      type:'JSONB',       key:'',  desc:'{code_quality, no_virus, docs…}'},
+    ]
+  },
+
+  // ── FINANCIAL ─────────────────────────────────────────
+  {
+    id:'earnings', domain:'financial', x:1620, y:1480,
+    desc:'Seller earnings ledger — holds after purchase until safety window passes.',
+    columns:[
+      {name:'id',           type:'UUID',          key:'pk', desc:'UUID v7'},
+      {name:'seller_id',    type:'UUID',          key:'fk', desc:'→ users.id'},
+      {name:'purchase_id',  type:'UUID',          key:'fk', desc:'→ purchases.id (source)'},
+      {name:'gross_amount', type:'NUMERIC(10,2)', key:'',  desc:'Full purchase price'},
+      {name:'platform_fee', type:'NUMERIC(10,2)', key:'',  desc:'Platform commission (20%)'},
+      {name:'net_amount',   type:'NUMERIC(10,2)', key:'',  desc:'Payable to seller'},
+      {name:'currency',     type:'CHAR(3)',        key:'',  desc:'DEFAULT BDT'},
+      {name:'status',       type:'earn_status',   key:'',  desc:'pending|available|paid|held'},
+      {name:'available_at', type:'TIMESTAMPTZ',  key:'',  desc:'14-day safety release window'},
+    ]
+  },
+  {
+    id:'payouts', domain:'financial', x:1060, y:1480,
+    desc:'Seller withdrawal requests — admin approves and processes.',
+    columns:[
+      {name:'id',            type:'UUID',          key:'pk', desc:'UUID v7'},
+      {name:'seller_id',     type:'UUID',          key:'fk', desc:'→ users.id'},
+      {name:'amount',        type:'NUMERIC(10,2)', key:'',  desc:'Requested payout'},
+      {name:'method',        type:'VARCHAR(50)',   key:'',  desc:'bkash|nagad|bank_transfer'},
+      {name:'account_ref',   type:'VARCHAR(200)',  key:'',  desc:'Encrypted destination account'},
+      {name:'status',        type:'payout_status', key:'',  desc:'pending|processing|completed'},
+      {name:'processed_by',  type:'UUID',          key:'fk', desc:'→ users.id (admin)'},
+      {name:'transaction_ref',type:'VARCHAR(200)', key:'',  desc:'External gateway reference'},
+    ]
+  },
+
+  // ── SECURITY ──────────────────────────────────────────
+  {
+    id:'security_events', domain:'security', x:440, y:1140,
+    desc:'Platform-wide immutable security audit log. Partitioned monthly.',
+    columns:[
+      {name:'id',            type:'UUID',        key:'pk', desc:'UUID v7'},
+      {name:'event_category',type:'sec_category',key:'',  desc:'auth|authz|data_access|file|payment…'},
+      {name:'event_name',    type:'VARCHAR(100)',key:'',  desc:'dot.notation: auth.login.success'},
+      {name:'severity',      type:'sec_severity',key:'',  desc:'info|low|medium|high|critical'},
+      {name:'actor_id',      type:'UUID',        key:'fk', desc:'→ users.id (NULL if unauth)'},
+      {name:'actor_role',    type:'user_role',   key:'',  desc:'Snapshot at event time'},
+      {name:'target_type',   type:'VARCHAR(50)', key:'',  desc:'user|product|purchase|file…'},
+      {name:'target_id',     type:'UUID',        key:'',  desc:'Polymorphic target reference'},
+      {name:'ip_address',    type:'INET',        key:'',  desc:'Source IP'},
+      {name:'outcome',       type:'event_outcome',key:'', desc:'success|failure|blocked'},
+      {name:'risk_score',    type:'SMALLINT',    key:'',  desc:'0-100. Alerts above threshold'},
+      {name:'correlation_id',type:'UUID',        key:'',  desc:'Ties related events per request'},
+      {name:'created_at',    type:'TIMESTAMPTZ', key:'',  desc:'IMMUTABLE — trigger enforced'},
+    ]
+  },
+  {
+    id:'ip_blocklist', domain:'security', x:60, y:680,
+    desc:'Denied IPs — manual or auto-blocked after repeated violations.',
+    columns:[
+      {name:'id',          type:'UUID',        key:'pk', desc:'UUID v7'},
+      {name:'ip_address',  type:'INET',        key:'',  desc:'IPv4, IPv6, or CIDR range'},
+      {name:'block_type',  type:'VARCHAR(30)', key:'',  desc:'manual|auto_brute_force|auto_fraud'},
+      {name:'reason',      type:'TEXT',        key:'',  desc:'Human-readable explanation'},
+      {name:'blocked_by',  type:'UUID',        key:'fk', desc:'→ users.id (NULL = automatic)'},
+      {name:'expires_at',  type:'TIMESTAMPTZ', key:'',  desc:'NULL = permanent block'},
+      {name:'hit_count',   type:'INTEGER',     key:'',  desc:'Blocked request count'},
+      {name:'lifted_at',   type:'TIMESTAMPTZ', key:'',  desc:'NULL = still blocked'},
+    ]
+  },
+  {
+    id:'rate_limit_log', domain:'security', x:60, y:1080,
+    desc:'Rate limit tracking — mirrored in Redis for speed, DB for audit.',
+    columns:[
+      {name:'id',            type:'UUID',        key:'pk', desc:'UUID v7'},
+      {name:'identifier',    type:'VARCHAR(200)',key:'',  desc:'IP or user_id or composite key'},
+      {name:'endpoint',      type:'VARCHAR(200)',key:'',  desc:'/api/auth/login, /api/otp/verify…'},
+      {name:'window_start',  type:'TIMESTAMPTZ', key:'',  desc:'Start of rate limit window'},
+      {name:'window_end',    type:'TIMESTAMPTZ', key:'',  desc:'End of rate limit window'},
+      {name:'request_count', type:'INTEGER',     key:'',  desc:'Requests in this window'},
+      {name:'limit_hit',     type:'BOOLEAN',     key:'',  desc:'true = limit was exceeded'},
+    ]
+  },
+];
+
+// Relationships [from_table, from_col, to_table, to_col, type]
+// type: '1:1' | '1:N' | 'N:1'
+const RELATIONS = [
+  ['user_profiles',      'user_id',        'users',              'id',              '1:1'],
+  ['user_known_ips',     'user_id',        'users',              'id',              'N:1'],
+  ['user_otp_requests',  'user_id',        'users',              'id',              'N:1'],
+  ['user_sessions',      'user_id',        'users',              'id',              'N:1'],
+  ['user_sessions',      'ip_known_id',    'user_known_ips',     'id',              'N:1'],
+  ['user_auth_events',   'user_id',        'users',              'id',              'N:1'],
+  ['user_auth_events',   'session_id',     'user_sessions',      'id',              'N:1'],
+  ['user_auth_events',   'otp_request_id', 'user_otp_requests',  'id',              'N:1'],
+  ['products',           'seller_id',      'users',              'id',              'N:1'],
+  ['product_files',      'product_id',     'products',           'id',              'N:1'],
+  ['purchases',          'buyer_id',       'users',              'id',              'N:1'],
+  ['purchases',          'product_id',     'products',           'id',              'N:1'],
+  ['purchases',          'product_file_id','product_files',      'id',              'N:1'],
+  ['purchase_downloads', 'purchase_id',    'purchases',          'id',              'N:1'],
+  ['purchase_downloads', 'product_file_id','product_files',      'id',              'N:1'],
+  ['purchase_downloads', 'user_id',        'users',              'id',              'N:1'],
+  ['reviews',            'product_id',     'products',           'id',              'N:1'],
+  ['reviews',            'buyer_id',       'users',              'id',              'N:1'],
+  ['reviews',            'purchase_id',    'purchases',          'id',              '1:1'],
+  ['review_assignments', 'product_id',     'products',           'id',              'N:1'],
+  ['review_assignments', 'reviewer_id',    'users',              'id',              'N:1'],
+  ['earnings',           'seller_id',      'users',              'id',              'N:1'],
+  ['earnings',           'purchase_id',    'purchases',          'id',              '1:1'],
+  ['payouts',            'seller_id',      'users',              'id',              'N:1'],
+  ['payouts',            'processed_by',   'users',              'id',              'N:1'],
+  ['security_events',    'actor_id',       'users',              'id',              'N:1'],
+  ['ip_blocklist',       'blocked_by',     'users',              'id',              'N:1'],
+];
+
+// ═══════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════
+let zoom = 0.72, panX = 60, panY = 20;
+let isDraggingCanvas = false, dragStartX, dragStartY, dragPanStartX, dragPanStartY;
+let isDraggingCard = false, draggingCard = null, cardDragOffX, cardDragOffY;
+let selectedTable = null;
+let positions = {}; // { tableId: {x,y} }
+
+const canvas    = document.getElementById('canvas');
+const wrap      = document.getElementById('canvas-wrap');
+const svg       = document.getElementById('connections-svg');
+const sidebar   = document.getElementById('sidebar');
+const sbContent = document.getElementById('sidebar-content');
+const tooltip   = document.getElementById('tooltip');
+const zoomLabel = document.getElementById('zoom-label');
+const gridBg    = document.getElementById('grid-bg');
+
+// ═══════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════
+function init() {
+  // Set grid to cover a large virtual area
+  gridBg.style.width  = '6000px';
+  gridBg.style.height = '4000px';
+  svg.setAttribute('width',  '6000');
+  svg.setAttribute('height', '4000');
+
+  // Initialize positions
+  TABLES.forEach(t => { positions[t.id] = { x: t.x, y: t.y }; });
+
+  buildCards();
+  buildConnections();
+  applyTransform();
+  drawMinimap();
+
+  // Loader out
+  setTimeout(() => {
+    const loader = document.getElementById('loader');
+    loader.style.opacity = '0';
+    loader.style.pointerEvents = 'none';
+    setTimeout(() => loader.remove(), 500);
+  }, 900);
+}
+
+// ═══════════════════════════════════════════════════════
+// BUILD CARDS
+// ═══════════════════════════════════════════════════════
+function buildCards() {
+  TABLES.forEach((t, idx) => {
+    const d = DOMAINS[t.domain];
+    const card = document.createElement('div');
+    card.className = 'table-card';
+    card.id = 'card-' + t.id;
+    card.style.cssText = `
+      left:${t.x}px; top:${t.y}px;
+      --accent:${d.color}; --glow:${d.glow}; --header-bg:${d.bg};
+      animation-delay:${idx * 0.04}s;
+    `;
+
+    const previewCols = t.columns.slice(0, 5);
+    const extra = t.columns.length - previewCols.length;
+
+    card.innerHTML = `
+      <div class="card-header">
+        <div class="card-domain-dot"></div>
+        <div class="card-title">${t.id}</div>
+        <div class="card-badge">${t.columns.length} cols</div>
+      </div>
+      <div class="card-cols">
+        ${previewCols.map((c,i) => `
+          <div class="col-row">
+            <div class="col-key ${c.key}">${c.key==='pk'?'PK':c.key==='fk'?'FK':''}</div>
+            <div class="col-name">${c.name}</div>
+            <div class="col-type">${c.type}</div>
+          </div>
+          ${i < previewCols.length-1 ? '' : ''}
+        `).join('')}
+        ${extra > 0 ? `<div class="col-sep"></div><div class="col-more" data-id="${t.id}">+ ${extra} more columns</div>` : ''}
+      </div>
+    `;
+
+    // Click to select
+    card.addEventListener('mousedown', e => {
+      if (e.button !== 0) return;
+      e.stopPropagation();
+      startCardDrag(e, t.id, card);
+    });
+    card.addEventListener('click', e => {
+      if (!wasDragging) selectTable(t.id);
+    });
+
+    canvas.appendChild(card);
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+// CONNECTIONS
+// ═══════════════════════════════════════════════════════
+const CARD_W = 240;
+function getConnPoints(fromId, toId) {
+  const fp = positions[fromId], tp = positions[toId];
+  if (!fp || !tp) return null;
+  const fx = fp.x + CARD_W/2, fy = fp.y + 60;
+  const tx = tp.x + CARD_W/2, ty = tp.y + 60;
+  // Choose sides
+  let x1, x2, y1, y2;
+  if (Math.abs(fx - tx) > Math.abs(fy - ty)) {
+    x1 = fp.x + (fx < tx ? CARD_W : 0); y1 = fp.y + 60;
+    x2 = tp.x + (fx < tx ? 0 : CARD_W); y2 = tp.y + 60;
+  } else {
+    x1 = fp.x + CARD_W/2; y1 = fp.y + (fy < ty ? 120 : 0);
+    x2 = tp.x + CARD_W/2; y2 = tp.y + (fy < ty ? 0 : 120);
+  }
+  const mx = (x1+x2)/2;
+  return { x1, y1, x2, y2,
+    d: `M${x1},${y1} C${x1+(x2>x1?80:-80)},${y1} ${x2+(x2>x1?-80:80)},${y2} ${x2},${y2}` };
+}
+
+function buildConnections() {
+  svg.innerHTML = '';
+  // Arrowhead defs
+  const defs = document.createElementNS('http://www.w3.org/2000/svg','defs');
+  Object.entries(DOMAINS).forEach(([key, d]) => {
+    ['','_active'].forEach(suf => {
+      const marker = document.createElementNS('http://www.w3.org/2000/svg','marker');
+      marker.setAttribute('id',`arrow-${key}${suf}`);
+      marker.setAttribute('markerWidth','8'); marker.setAttribute('markerHeight','6');
+      marker.setAttribute('refX','8'); marker.setAttribute('refY','3');
+      marker.setAttribute('orient','auto');
+      const path = document.createElementNS('http://www.w3.org/2000/svg','polygon');
+      path.setAttribute('points','0 0, 8 3, 0 6');
+      path.setAttribute('fill', suf ? d.color : d.color);
+      path.setAttribute('opacity', suf ? '1' : '0.5');
+      marker.appendChild(path);
+      defs.appendChild(marker);
+    });
+  });
+  svg.appendChild(defs);
+
+  RELATIONS.forEach((rel, i) => {
+    const [fromId,,toId,,type] = rel;
+    const fromTable = TABLES.find(t => t.id === fromId);
+    if (!fromTable) return;
+    const d = DOMAINS[fromTable.domain];
+    const pts = getConnPoints(fromId, toId);
+    if (!pts) return;
+
+    const g = document.createElementNS('http://www.w3.org/2000/svg','g');
+    g.setAttribute('data-rel', i);
+    g.setAttribute('data-from', fromId);
+    g.setAttribute('data-to', toId);
+
+    const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+    path.setAttribute('d', pts.d);
+    path.setAttribute('stroke', d.color);
+    path.setAttribute('class','conn-path');
+    path.setAttribute('marker-end', `url(#arrow-${fromTable.domain})`);
+    path.setAttribute('data-rel', i);
+
+    g.appendChild(path);
+    svg.appendChild(g);
+  });
+}
+
+function refreshConnections() {
+  const paths = svg.querySelectorAll('.conn-path');
+  RELATIONS.forEach((rel, i) => {
+    const [fromId,,toId] = rel;
+    const pts = getConnPoints(fromId, toId);
+    if (!pts) return;
+    const path = svg.querySelector(`[data-rel="${i}"].conn-path`);
+    if (path) path.setAttribute('d', pts.d);
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+// SELECTION
+// ═══════════════════════════════════════════════════════
+function selectTable(id) {
+  selectedTable = id;
+  const connected = new Set([id]);
+  RELATIONS.forEach(([f,,t]) => {
+    if (f===id||t===id) { connected.add(f); connected.add(t); }
+  });
+
+  document.querySelectorAll('.table-card').forEach(c => {
+    const cid = c.id.replace('card-','');
+    c.classList.toggle('selected', cid===id);
+    c.classList.toggle('dimmed', !connected.has(cid));
+  });
+  svg.querySelectorAll('.conn-path').forEach(p => {
+    const ri = parseInt(p.getAttribute('data-rel'));
+    const [f,,t] = RELATIONS[ri];
+    const isActive = f===id||t===id;
+    p.classList.toggle('active', isActive);
+    p.classList.toggle('dimmed', !isActive);
+  });
+  showSidebar(id);
+}
+
+function clearSelection() {
+  selectedTable = null;
+  document.querySelectorAll('.table-card').forEach(c => { c.classList.remove('selected','dimmed'); });
+  svg.querySelectorAll('.conn-path').forEach(p => { p.classList.remove('active','dimmed'); });
+  sidebar.classList.remove('open');
+}
+
+// ═══════════════════════════════════════════════════════
+// SIDEBAR
+// ═══════════════════════════════════════════════════════
+function showSidebar(id) {
+  const t = TABLES.find(x => x.id===id);
+  if (!t) return;
+  const d = DOMAINS[t.domain];
+  const rels = RELATIONS.filter(([f,,to]) => f===id||to===id);
+  const incoming = rels.filter(([,,to]) => to===id);
+  const outgoing = rels.filter(([from]) => from===id);
+
+  sbContent.innerHTML = `
+    <div class="sb-domain-bar" style="background:${d.color}"></div>
+    <div class="sb-title">${t.id}</div>
+    <div class="sb-domain">${d.label}</div>
+    <div style="font-size:10px;color:var(--text-muted);line-height:1.6;margin-bottom:12px">${t.desc}</div>
+
+    <div class="sb-section">
+      <div class="sb-section-label">Columns (${t.columns.length})</div>
+      ${t.columns.map(c => `
+        <div class="sb-col">
+          <div class="${c.key==='pk'?'sb-key':c.key==='fk'?'sb-fkey':''}" style="width:20px;font-size:8px">
+            ${c.key==='pk'?'PK':c.key==='fk'?'FK':''}
+          </div>
+          <div>
+            <div class="sb-col-name">${c.name}</div>
+            <div class="sb-col-type">${c.type}</div>
+            ${c.desc?`<div class="sb-col-desc">${c.desc}</div>`:''}
+          </div>
+        </div>
+      `).join('')}
+    </div>
+
+    ${outgoing.length>0 ? `
+    <div class="sb-section">
+      <div class="sb-section-label">References (FK out: ${outgoing.length})</div>
+      ${outgoing.map(([f,fc,to,tc,type]) => `
+        <div class="sb-rel" onclick="selectTable('${to}')">
+          <div class="sb-rel-arrow" style="color:#60a5fa">→</div>
+          <div>
+            <div class="sb-rel-name">${to}</div>
+            <div class="sb-rel-type">${fc} → ${tc} &nbsp; <span style="color:var(--identity)">${type}</span></div>
+          </div>
+        </div>
+      `).join('')}
+    </div>` : ''}
+
+    ${incoming.length>0 ? `
+    <div class="sb-section">
+      <div class="sb-section-label">Referenced by (${incoming.length})</div>
+      ${incoming.map(([f,fc,to,tc,type]) => `
+        <div class="sb-rel" onclick="selectTable('${f}')">
+          <div class="sb-rel-arrow" style="color:#10b981">←</div>
+          <div>
+            <div class="sb-rel-name">${f}</div>
+            <div class="sb-rel-type">${fc} → ${tc} &nbsp; <span style="color:var(--marketplace)">${type}</span></div>
+          </div>
+        </div>
+      `).join('')}
+    </div>` : ''}
+  `;
+  sidebar.classList.add('open');
+}
+
+// ═══════════════════════════════════════════════════════
+// DRAGGING
+// ═══════════════════════════════════════════════════════
+let wasDragging = false;
+let cardMoved = false;
+
+function startCardDrag(e, id, el) {
+  isDraggingCard = true; draggingCard = id;
+  wasDragging = false; cardMoved = false;
+  const rect = el.getBoundingClientRect();
+  cardDragOffX = (e.clientX - rect.left);
+  cardDragOffY = (e.clientY - rect.top);
+  el.style.zIndex = 200;
+  e.preventDefault();
+}
+
+wrap.addEventListener('mousedown', e => {
+  if (isDraggingCard) return;
+  if (e.button === 0) {
+    isDraggingCanvas = true;
+    dragStartX = e.clientX; dragStartY = e.clientY;
+    dragPanStartX = panX; dragPanStartY = panY;
+    wrap.style.cursor = 'grabbing';
+  }
+});
+
+window.addEventListener('mousemove', e => {
+  if (isDraggingCard && draggingCard) {
+    const pos = positions[draggingCard];
+    const newX = (e.clientX - cardDragOffX - panX) / zoom;
+    const newY = (e.clientY - cardDragOffY - panY - 52) / zoom;
+    pos.x = Math.max(0, newX); pos.y = Math.max(0, newY);
+    const el = document.getElementById('card-'+draggingCard);
+    el.style.left = pos.x+'px'; el.style.top = pos.y+'px';
+    refreshConnections();
+    drawMinimap();
+    cardMoved = true; wasDragging = true;
+  }
+  if (isDraggingCanvas) {
+    panX = dragPanStartX + (e.clientX - dragStartX);
+    panY = dragPanStartY + (e.clientY - dragStartY);
+    if (Math.abs(e.clientX-dragStartX)>4||Math.abs(e.clientY-dragStartY)>4) wasDragging=true;
+    applyTransform();
+    drawMinimap();
+  }
+});
+
+window.addEventListener('mouseup', e => {
+  if (isDraggingCard) {
+    document.getElementById('card-'+draggingCard).style.zIndex = '';
+    isDraggingCard = false; draggingCard = null;
+  }
+  if (isDraggingCanvas) {
+    isDraggingCanvas = false;
+    wrap.style.cursor = '';
+    if (!wasDragging) clearSelection();
+  }
+});
+
+// ═══════════════════════════════════════════════════════
+// ZOOM & PAN
+// ═══════════════════════════════════════════════════════
+wrap.addEventListener('wheel', e => {
+  e.preventDefault();
+  const rect = wrap.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  const factor = e.deltaY < 0 ? 1.1 : 0.9;
+  const newZoom = Math.min(2, Math.max(0.2, zoom * factor));
+  panX = mx - (mx - panX) * (newZoom / zoom);
+  panY = my - (my - panY) * (newZoom / zoom);
+  zoom = newZoom;
+  applyTransform();
+  drawMinimap();
+}, { passive: false });
+
+function applyTransform() {
+  canvas.style.transform = `translate(${panX}px,${panY}px) scale(${zoom})`;
+  zoomLabel.textContent = Math.round(zoom*100)+'%';
+}
+
+document.getElementById('btn-zoom-in').onclick  = () => { zoom=Math.min(2,zoom*1.15); applyTransform(); drawMinimap(); };
+document.getElementById('btn-zoom-out').onclick = () => { zoom=Math.max(0.2,zoom*0.85); applyTransform(); drawMinimap(); };
+document.getElementById('btn-fit').onclick = fitAll;
+document.getElementById('btn-reset').onclick = () => { zoom=0.72; panX=60; panY=20; applyTransform(); drawMinimap(); };
+
+function fitAll() {
+  const ww = wrap.clientWidth, wh = wrap.clientHeight;
+  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+  TABLES.forEach(t => {
+    const p = positions[t.id];
+    minX=Math.min(minX,p.x); minY=Math.min(minY,p.y);
+    maxX=Math.max(maxX,p.x+240); maxY=Math.max(maxY,p.y+200);
+  });
+  const pw=maxX-minX, ph=maxY-minY;
+  zoom = Math.min(0.95, Math.min((ww-80)/pw, (wh-80)/ph));
+  panX = (ww - pw*zoom)/2 - minX*zoom;
+  panY = (wh - ph*zoom)/2 - minY*zoom;
+  applyTransform(); drawMinimap();
+}
+
+// ═══════════════════════════════════════════════════════
+// SEARCH
+// ═══════════════════════════════════════════════════════
+document.getElementById('search').addEventListener('input', function() {
+  const q = this.value.toLowerCase();
+  document.querySelectorAll('.table-card').forEach(card => {
+    const id = card.id.replace('card-','');
+    card.style.opacity = (!q || id.includes(q)) ? '1' : '0.15';
+  });
+});
+
+// ═══════════════════════════════════════════════════════
+// LEGEND CLICK = HIGHLIGHT DOMAIN
+// ═══════════════════════════════════════════════════════
+document.querySelectorAll('.leg').forEach(leg => {
+  leg.addEventListener('click', () => {
+    const dom = leg.dataset.domain;
+    document.querySelectorAll('.table-card').forEach(card => {
+      const t = TABLES.find(x => x.id === card.id.replace('card-',''));
+      card.style.opacity = (t && t.domain===dom) ? '1' : '0.1';
+    });
+    setTimeout(() => {
+      document.querySelectorAll('.table-card').forEach(c => c.style.opacity='');
+    }, 2000);
+  });
+});
+
+// ═══════════════════════════════════════════════════════
+// MINIMAP
+// ═══════════════════════════════════════════════════════
+function drawMinimap() {
+  const mc = document.getElementById('minimap-canvas');
+  const ctx = mc.getContext('2d');
+  const mw=180, mh=110;
+  ctx.clearRect(0,0,mw,mh);
+  ctx.fillStyle='#080c14';
+  ctx.fillRect(0,0,mw,mh);
+
+  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+  TABLES.forEach(t => {
+    const p=positions[t.id];
+    minX=Math.min(minX,p.x); minY=Math.min(minY,p.y);
+    maxX=Math.max(maxX,p.x+240); maxY=Math.max(maxY,p.y+160);
+  });
+  const pw=maxX-minX||1, ph=maxY-minY||1;
+  const scx=(mw-16)/pw, scy=(mh-16)/ph, sc=Math.min(scx,scy);
+  const ox=8-minX*sc, oy=8-minY*sc;
+
+  RELATIONS.forEach(([f,,t]) => {
+    const fp=positions[f],tp=positions[t]; if(!fp||!tp) return;
+    const ft=TABLES.find(x=>x.id===f);
+    const d=DOMAINS[ft.domain];
+    ctx.strokeStyle=d.color+'66';
+    ctx.lineWidth=0.8;
+    ctx.beginPath();
+    ctx.moveTo(fp.x*sc+ox+120*sc, fp.y*sc+oy+60*sc);
+    ctx.lineTo(tp.x*sc+ox+120*sc, tp.y*sc+oy+60*sc);
+    ctx.stroke();
+  });
+
+  TABLES.forEach(t => {
+    const p=positions[t.id];
+    const d=DOMAINS[t.domain];
+    const isSelected=t.id===selectedTable;
+    ctx.fillStyle=isSelected?d.color:d.color+'88';
+    ctx.beginPath();
+    ctx.roundRect(p.x*sc+ox, p.y*sc+oy, 240*sc, 20*sc, 2);
+    ctx.fill();
+  });
+
+  // Viewport indicator
+  const ww=wrap.clientWidth, wh=wrap.clientHeight;
+  const vx=(-panX/zoom)*sc+ox, vy=(-panY/zoom)*sc+oy;
+  const vw=(ww/zoom)*sc, vh=(wh/zoom)*sc;
+  const mv=document.getElementById('minimap-viewport');
+  mv.style.left=Math.max(0,vx)+'px'; mv.style.top=Math.max(0,vy)+'px';
+  mv.style.width=Math.min(mw,vw)+'px'; mv.style.height=Math.min(mh,vh)+'px';
+}
+
+// ═══════════════════════════════════════════════════════
+// SIDEBAR CLOSE
+// ═══════════════════════════════════════════════════════
+document.getElementById('sidebar-close').onclick = clearSelection;
+
+// ═══════════════════════════════════════════════════════
+// KEYBOARD
+// ═══════════════════════════════════════════════════════
+window.addEventListener('keydown', e => {
+  if (e.key==='Escape') clearSelection();
+  if (e.key==='f'||e.key==='F') fitAll();
+});
+
+// ═══════════════════════════════════════════════════════
+// START
+// ═══════════════════════════════════════════════════════
+window.addEventListener('load', init);
+</script>
+</body>
+</html>
